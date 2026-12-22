@@ -1,0 +1,190 @@
+<!DOCTYPE html>
+<html lang="es" data-composition-variables='[{"id":"numero","type":"string","label":"Número de WhatsApp","default":"[NÚMERO]"}]'>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1080, height=1920">
+<title>Laboratorio Clínico Villanueva – promo 15 s</title>
+<script src="node_modules/gsap/dist/gsap.min.js"></script>
+<style>
+@font-face { font-family: Montserrat; font-weight: 800; src: url(node_modules/@fontsource/montserrat/files/montserrat-latin-800-normal.woff2) format("woff2"); }
+@font-face { font-family: Montserrat; font-weight: 900; src: url(node_modules/@fontsource/montserrat/files/montserrat-latin-900-normal.woff2) format("woff2"); }
+:root { --naranja: #D74E17; --azul: #1B6092; --blanco: #fff; }
+* { margin: 0; box-sizing: border-box; }
+#root { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: var(--azul); font-family: Montserrat, sans-serif; font-weight: 900; }
+.escena { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+.azul { background: var(--azul); color: var(--blanco); }
+.naranja { background: var(--naranja); color: var(--blanco); }
+.blanco { background: var(--blanco); color: var(--azul); }
+.texto { position: absolute; top: 350px; left: 60px; width: 960px; text-align: center; line-height: 1.04; letter-spacing: -3px; }
+.l { display: block; white-space: nowrap; }
+.chip { display: table; margin: 26px auto 0; padding: 14px 44px 18px; border-radius: 28px; letter-spacing: -1px; }
+.disco { position: absolute; border-radius: 50%; width: 1500px; height: 1500px; left: -210px; top: 1220px; }
+.franja { position: absolute; width: 1500px; height: 90px; transform-origin: 50% 50%; }
+.icono { position: absolute; left: 50px; top: 1240px; width: 480px; height: 600px; overflow: visible; }
+.m { position: absolute; z-index: 5; width: 702px; height: 1053px; top: 837px; }
+.centro { left: 189px; }
+.der { left: 452px; }
+#placa { position: absolute; z-index: 10; top: 150px; left: 300px; width: 480px; height: 180px; background: #fff; border-radius: 32px; display: flex; align-items: center; justify-content: center; }
+#placa img { width: 420px; }
+.barrido { position: absolute; z-index: 20; top: 0; left: 0; width: 2100px; height: 1920px; display: flex; transform: translateX(-2600px) skewX(-12deg); }
+.barrido i { flex: 0 0 110px; }
+.barrido i:nth-child(3) { flex: 1; }
+#wa { position: absolute; left: 50px; top: 910px; width: 980px; height: 190px; border-radius: 95px; background: #0B7A3E; color: #fff; display: flex; align-items: center; justify-content: center; gap: 24px; font-size: 80px; letter-spacing: -2px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<div id="root" data-composition-id="root" data-start="0" data-duration="15" data-width="1080" data-height="1920">
+
+  <!-- 1 · Gancho -->
+  <section id="s1" class="escena azul clip" data-start="0" data-duration="2" data-track-index="0">
+    <div class="disco" style="background:#174F79"></div>
+    <div class="texto" style="font-size:178px">
+      <span class="l">¿Rayos X</span><span class="l">sin salir</span><span class="l">de casa?</span>
+    </div>
+  </section>
+
+  <!-- 2 · Experiencia -->
+  <section id="s2" class="escena blanco clip" data-start="2" data-duration="2.4" data-track-index="0">
+    <div class="disco" style="background:var(--azul)"></div>
+    <div class="texto" style="top:345px">
+      <span class="l" style="font-size:100px">Más de</span>
+      <span class="l" id="quince" style="font-size:330px;line-height:.86;letter-spacing:-4px;color:var(--naranja)">15</span>
+      <span class="l" style="font-size:112px;margin-top:10px">años de</span>
+      <span class="l" style="font-size:112px">experiencia</span>
+    </div>
+  </section>
+
+  <!-- 3 · Rayos X a domicilio -->
+  <section id="s3" class="escena naranja clip" data-start="4.4" data-duration="2.6" data-track-index="0">
+    <div class="disco" style="background:#B83F0F"></div>
+    <div class="texto" style="font-size:208px;top:370px">
+      <span class="l">Rayos X</span>
+      <span class="l chip" style="font-size:138px;background:#fff;color:var(--azul)">a domicilio</span>
+    </div>
+    <svg class="icono" viewBox="0 0 480 600" id="casa">
+      <rect x="330" y="110" width="58" height="130" fill="#fff"/>
+      <path d="M70 270 V560 H410 V270 L240 120 Z" fill="#fff"/>
+      <path d="M30 290 L240 100 L450 290" fill="none" stroke="#1B6092" stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="125" y="310" width="230" height="190" rx="24" fill="#1B6092"/>
+      <text x="240" y="446" font-size="116" text-anchor="middle" fill="#fff">RX</text>
+    </svg>
+  </section>
+
+  <!-- 4 · Horario -->
+  <section id="s4" class="escena blanco clip" data-start="7" data-duration="2.6" data-track-index="0">
+    <div class="disco" style="background:var(--azul)"></div>
+    <div class="texto" style="top:370px">
+      <span class="l" style="font-size:108px">Lunes a sábado</span>
+      <span class="l chip" style="font-size:156px;background:var(--naranja);color:#fff;letter-spacing:-1px">6:30 am</span>
+      <span class="l chip" style="font-size:156px;background:var(--naranja);color:#fff;letter-spacing:-1px">a 12 pm</span>
+    </div>
+    <svg class="icono" viewBox="0 0 480 600" id="reloj">
+      <circle cx="240" cy="330" r="200" fill="#fff" stroke="#D74E17" stroke-width="36"/>
+      <path d="M240 168v34M240 458v34M78 330h34M368 330h34" stroke="#1B6092" stroke-width="16" stroke-linecap="round"/>
+      <line id="hora" x1="240" y1="330" x2="240" y2="240" stroke="#1B6092" stroke-width="26" stroke-linecap="round"/>
+      <line id="minuto" x1="240" y1="330" x2="240" y2="198" stroke="#D74E17" stroke-width="16" stroke-linecap="round"/>
+      <circle cx="240" cy="330" r="20" fill="#1B6092"/>
+    </svg>
+  </section>
+
+  <!-- 5 · Ubicación -->
+  <section id="s5" class="escena azul clip" data-start="9.6" data-duration="2.4" data-track-index="0">
+    <div class="disco" style="background:#174F79"></div>
+    <div class="texto" style="font-size:150px;top:365px">
+      <span class="l">Atrás del</span>
+      <span class="l">Colegio</span>
+      <span class="l">Paraíso</span>
+      <span class="l chip" style="font-size:76px;background:#fff;color:var(--azul)">Paraíso, Tabasco</span>
+    </div>
+    <svg class="icono" viewBox="0 0 480 600">
+      <path id="pin" d="M240 330 C170 220 130 180 130 110 A110 110 0 0 1 350 110 C350 180 310 220 240 330 Z M240 66 a44 44 0 1 0 .1 0 Z" fill="#D74E17" fill-rule="evenodd" stroke="#fff" stroke-width="12"/>
+      <g id="escuela">
+        <path d="M30 370 H450 V570 H30 Z" fill="#fff"/>
+        <path d="M130 370 L240 285 L350 370 V570 H130 Z" fill="#E8F1F8"/>
+        <path d="M112 378 L240 280 L368 378" fill="none" stroke="#1B6092" stroke-width="22" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M205 570 V480 a35 35 0 0 1 70 0 V570 Z M56 420h46v50H56Z M378 420h46v50h-46Z M56 495h46v50H56Z M378 495h46v50h-46Z" fill="#1B6092"/>
+        <circle cx="240" cy="395" r="24" fill="#D74E17"/>
+      </g>
+    </svg>
+  </section>
+
+  <!-- 6 · Cierre -->
+  <section id="s6" class="escena blanco clip" data-start="12" data-duration="3" data-track-index="0">
+    <div class="franja" style="background:var(--naranja);left:-620px;top:-10px;transform:rotate(-16deg)"></div>
+    <div class="franja" style="background:var(--azul);left:-700px;top:85px;transform:rotate(-16deg)"></div>
+    <div class="disco" style="background:var(--azul);top:1330px"></div>
+    <img id="logo" src="assets/marca/logo_sin_fondo_x3.png" alt="Laboratorio Clínico Villanueva" style="position:absolute;left:120px;top:270px;width:840px">
+    <div class="texto" style="font-size:138px;top:595px">
+      <span class="l">Escríbenos</span>
+      <span class="l" style="font-size:112px">por WhatsApp</span>
+    </div>
+    <div id="wa">
+      <svg width="104" height="104" viewBox="0 0 100 100"><path d="M50 6a43 43 0 0 0-37 65L7 94l24-6A43 43 0 1 0 50 6Z" fill="#fff"/><path d="M36 28c-8 4-8 14 2 26s22 20 31 15c4-2 5-6 4-9l-12-7-6 5c-6-3-10-8-12-13l5-5-5-12Z" fill="#0B7A3E"/></svg>
+      <span id="numero"></span>
+    </div>
+  </section>
+
+  <div id="placa" class="clip" data-start="0" data-duration="12" data-track-index="2"><img src="assets/marca/logo_sin_fondo_x3.png" alt="Laboratorio Clínico Villanueva"></div>
+
+  <!-- Mascota: clips originales, entrada (0.6 s) + idle en bucle (2 s) -->
+  <video id="m1a" class="m centro clip" src="assets/mascota/sorprendido_entrada.webm" data-start="0" data-duration="0.6" data-track-index="1" muted playsinline></video>
+  <video id="m1b" class="m centro clip" src="assets/mascota/sorprendido_idle.webm" data-start="0.6" data-duration="1.4" data-track-index="1" muted playsinline></video>
+  <video id="m2a" class="m centro clip" src="assets/mascota/dos_pulgares_entrada.webm" data-start="2" data-duration="0.6" data-track-index="1" muted playsinline></video>
+  <video id="m2b" class="m centro clip" src="assets/mascota/dos_pulgares_idle.webm" data-start="2.6" data-duration="1.8" data-track-index="1" muted playsinline></video>
+  <video id="m3a" class="m der clip" src="assets/mascota/senalando_lado_entrada.webm" data-start="4.4" data-duration="0.6" data-track-index="1" muted playsinline></video>
+  <video id="m3b" class="m der clip" src="assets/mascota/senalando_lado_idle.webm" data-start="5" data-duration="2" data-track-index="1" muted playsinline></video>
+  <video id="m4a" class="m der clip" src="assets/mascota/senalando_frente_entrada.webm" data-start="7" data-duration="0.6" data-track-index="1" muted playsinline></video>
+  <video id="m4b" class="m der clip" src="assets/mascota/senalando_frente_idle.webm" data-start="7.6" data-duration="2" data-track-index="1" muted playsinline></video>
+  <video id="m5a" class="m der clip" src="assets/mascota/senalando_lado_entrada.webm" data-start="9.6" data-duration="0.6" data-track-index="1" muted playsinline></video>
+  <video id="m5b" class="m der clip" src="assets/mascota/senalando_lado_idle.webm" data-start="10.2" data-duration="1.8" data-track-index="1" muted playsinline></video>
+  <video id="m6a" class="m centro clip" style="top:915px;left:210px;width:660px;height:990px" src="assets/mascota/guino_pulgar_entrada.webm" data-start="12" data-duration="0.6" data-track-index="1" muted playsinline></video>
+  <video id="m6b" class="m centro clip" style="top:915px;left:210px;width:660px;height:990px" src="assets/mascota/guino_pulgar_idle.webm" data-start="12.6" data-duration="2" data-track-index="1" muted playsinline></video>
+  <video id="m6c" class="m centro clip" style="top:915px;left:210px;width:660px;height:990px" src="assets/mascota/guino_pulgar_idle.webm" data-start="14.6" data-duration="0.4" data-track-index="1" muted playsinline></video>
+
+  <div class="barrido" id="b1"><i style="background:#fff"></i><i style="background:var(--azul)"></i><i style="background:var(--naranja)"></i><i style="background:var(--azul)"></i></div>
+  <div class="barrido" id="b2"><i style="background:var(--naranja)"></i><i style="background:#fff"></i><i style="background:var(--azul)"></i><i style="background:#fff"></i></div>
+  <div class="barrido" id="b3"><i style="background:#fff"></i><i style="background:var(--naranja)"></i><i style="background:var(--azul)"></i><i style="background:var(--naranja)"></i></div>
+  <div class="barrido" id="b4"><i style="background:#fff"></i><i style="background:var(--azul)"></i><i style="background:var(--naranja)"></i><i style="background:var(--azul)"></i></div>
+  <div class="barrido" id="b5"><i style="background:#fff"></i><i style="background:var(--azul)"></i><i style="background:var(--naranja)"></i><i style="background:var(--azul)"></i></div>
+</div>
+
+<script>
+document.getElementById("numero").textContent = window.__hyperframes.getVariables().numero;
+
+const tl = gsap.timeline({ paused: true });
+const pop = (sel, t, extra) => tl.from(sel, { y: 90, scale: 0.6, opacity: 0, duration: 0.42, ease: "back.out(1.9)", stagger: 0.12, ...extra }, t);
+
+// El gancho ya se lee en el cuadro 0: solo escala, sin fundido
+tl.from("#s1 .l", { scale: 1.18, duration: 0.45, ease: "back.out(2.5)", stagger: 0.08 }, 0);
+
+pop("#s2 .l", 2.12);
+tl.to("#quince", { scale: 1.07, duration: 0.22, yoyo: true, repeat: 1, ease: "power2.inOut" }, 3.1);
+
+pop("#s3 .l", 4.52, { stagger: 0.2 });
+tl.from("#casa", { y: 300, scale: 0.3, opacity: 0, transformOrigin: "50% 100%", duration: 0.5, ease: "back.out(1.7)" }, 4.75);
+tl.to("#casa", { scale: 1.06, duration: 0.25, yoyo: true, repeat: 3, ease: "sine.inOut" }, 5.6);
+
+pop("#s4 .l", 7.12, { stagger: 0.16 });
+tl.from("#reloj", { scale: 0, rotation: -60, transformOrigin: "50% 55%", duration: 0.5, ease: "back.out(1.7)" }, 7.3);
+// De 6:30 a 12:00
+tl.fromTo("#hora", { rotation: 195, svgOrigin: "240 330" }, { rotation: 360, svgOrigin: "240 330", duration: 1.2, ease: "power2.inOut" }, 7.8);
+tl.fromTo("#minuto", { rotation: 180, svgOrigin: "240 330" }, { rotation: 2160, svgOrigin: "240 330", duration: 1.2, ease: "power2.inOut" }, 7.8);
+
+pop("#s5 .l", 9.72);
+tl.from("#escuela", { scale: 0.3, opacity: 0, transformOrigin: "50% 100%", duration: 0.45, ease: "back.out(1.7)" }, 9.9);
+tl.from("#pin", { y: -500, opacity: 0, duration: 0.55, ease: "bounce.out" }, 10.3);
+
+tl.from("#logo", { scale: 0.6, opacity: 0, duration: 0.45, ease: "back.out(1.6)" }, 12.1);
+pop("#s6 .l", 12.25);
+tl.from("#wa", { scale: 0.4, opacity: 0, duration: 0.45, ease: "back.out(1.9)" }, 12.5);
+tl.to("#wa", { scale: 1.035, duration: 0.3, yoyo: true, repeat: 5, ease: "sine.inOut" }, 13.1);
+
+// Barridos diagonales (franjas del logo) centrados en cada corte
+[2, 4.4, 7, 9.6, 12].forEach((t, i) =>
+  tl.fromTo("#b" + (i + 1), { x: -2600, skewX: -12 }, { x: 1580, skewX: -12, duration: 0.6, ease: "none", immediateRender: false }, t - 0.3));
+
+window.__timelines = window.__timelines || {};
+window.__timelines["root"] = tl;
+</script>
+</body>
+</html>

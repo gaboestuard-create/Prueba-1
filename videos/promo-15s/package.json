@@ -1,0 +1,16 @@
+{
+  "name": "promo-15s",
+  "private": true,
+  "scripts": {
+    "medios": "mkdir -p assets/mascota assets/marca && cp ../../mascota/salida/*.webm assets/mascota/ && cp ../../marca/*.png assets/marca/",
+    "precheck": "npm run medios",
+    "check": "hyperframes check",
+    "prerender": "npm run medios",
+    "render": "hyperframes render --fps 30 --crf 16 --no-best-effort --output promo_villanueva_15s.mp4"
+  },
+  "dependencies": {
+    "@fontsource/montserrat": "^5.0.0",
+    "gsap": "^3.12.0",
+    "hyperframes": "0.10.59"
+  }
+}
