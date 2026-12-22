@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>Fútbol 3D – prototipo</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#000;touch-action:none;user-select:none;-webkit-user-select:none;font-family:system-ui,sans-serif}
+  canvas{display:block}
+  #hud{position:fixed;top:8px;left:8px;color:#fff;background:rgba(0,0,0,.55);padding:6px 16px;border-radius:8px;font-weight:700;font-size:18px;white-space:nowrap}
+  #msg{position:fixed;top:30%;width:100%;text-align:center;color:#fff;font-size:min(56px,9vw);font-weight:900;text-shadow:0 3px 10px #000;pointer-events:none;opacity:0;transition:opacity .2s}
+  #power{position:fixed;bottom:110px;left:50%;width:180px;height:12px;margin-left:-90px;background:rgba(0,0,0,.55);border-radius:6px;overflow:hidden;visibility:hidden}
+  #power i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff0,#f40)}
+  #help{position:fixed;bottom:8px;left:8px;color:#fff;font-size:12px;background:rgba(0,0,0,.45);padding:4px 8px;border-radius:6px}
+  #touch,#rot{display:none}
+  .touch #touch{display:block}
+  .touch #help{display:none}
+  .touch #power{bottom:16px}
+  .touch #hud{font-size:13px;padding:4px 10px}
+  .touch #msg{font-size:40px}
+  #stick{position:fixed;left:0;top:0;width:50%;height:100%}
+  #base,#knob{position:fixed;border-radius:50%;pointer-events:none;visibility:hidden}
+  #base{width:120px;height:120px;margin:-60px 0 0 -60px;background:rgba(255,255,255,.15);border:2px solid rgba(255,255,255,.4)}
+  #knob{width:56px;height:56px;margin:-28px 0 0 -28px;background:rgba(255,255,255,.5)}
+  .btn{position:fixed;border-radius:50%;background:rgba(255,255,255,.22);border:2px solid rgba(255,255,255,.6);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+  .btn.on{background:rgba(255,200,0,.5)}
+  #bShoot{width:92px;height:92px;right:24px;bottom:24px}
+  #bPass{width:72px;height:72px;right:128px;bottom:20px}
+  #bSwitch{width:60px;height:60px;right:40px;bottom:132px}
+  @media (orientation:portrait){.touch #rot{display:flex;position:fixed;inset:0;background:#123;color:#fff;font-size:22px;align-items:center;justify-content:center;text-align:center;padding:20px;z-index:9}}
+</style>
+</head>
+<body>
+<div id="hud"></div>
+<div id="msg"></div>
+<div id="power"><i></i></div>
+<div id="help">Mover: WASD / flechas · Pase: J o E · Tiro: mantén K o Espacio · Cambiar jugador: L o Q</div>
+<div id="touch">
+  <div id="stick"></div><div id="base"></div><div id="knob"></div>
+  <div class="btn" id="bShoot">TIRO</div>
+  <div class="btn" id="bPass">PASE</div>
+  <div class="btn" id="bSwitch">CAMBIO</div>
+</div>
+<div id="rot">Gira el teléfono a horizontal para jugar</div>
+
+<script type="module">
+import * as THREE from './three.module.min.js';
+
+// ---------- Constantes (metros, segundos) ----------
+const GL = -26, HALF = 4, W = 22;          // línea de gol, línea media, medio ancho
+const GW = 3.66, GH = 2.44, GD = 2;        // medio ancho, alto y fondo de la portería
+const BR = 0.11, G = 9.81, POST = 0.06;
+const BOX_Z = GL + 14, BOX_X = 16;
+
+// ---------- Render ----------
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8ec5ef);
+scene.fog = new THREE.Fog(0x8ec5ef, 60, 120);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x406030, 1.6));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6); sun.position.set(10, 30, 10); scene.add(sun);
+
+function resize() {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// Césped con franjas
+{
+  const c = document.createElement('canvas'); c.width = 16; c.height = 256;
+  const g = c.getContext('2d');
+  for (let i = 0; i < 8; i++) { g.fillStyle = i % 2 ? '#3f8f3a' : '#47a042'; g.fillRect(0, i * 32, 16, 32); }
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.magFilter = THREE.NearestFilter;
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(70, 64), new THREE.MeshLambertMaterial({ map: tex }));
+  grass.rotation.x = -Math.PI / 2; grass.position.set(0, 0, (GL + HALF) / 2 - 2);
+  scene.add(grass);
+}
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+function line(x1, z1, x2, z2) {
+  const len = Math.hypot(x2 - x1, z2 - z1);
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(0.12, len + 0.12), lineMat);
+  m.rotation.x = -Math.PI / 2; m.rotation.z = -Math.atan2(x2 - x1, z2 - z1);
+  m.position.set((x1 + x2) / 2, 0.01, (z1 + z2) / 2); scene.add(m);
+}
+function rect(x1, z1, x2, z2) { line(x1, z1, x2, z1); line(x2, z1, x2, z2); line(x2, z2, x1, z2); line(x1, z2, x1, z1); }
+rect(-W, GL, W, HALF);
+rect(-BOX_X, GL, BOX_X, BOX_Z);
+rect(-9, GL, 9, GL + 5);
+{
+  const ring = new THREE.Mesh(new THREE.RingGeometry(9.1, 9.22, 48, 1, Math.PI, Math.PI), lineMat);
+  ring.rotation.x = -Math.PI / 2; ring.position.set(0, 0.01, HALF); scene.add(ring);
+  const spot = new THREE.Mesh(new THREE.CircleGeometry(0.15, 12), lineMat);
+  spot.rotation.x = -Math.PI / 2; spot.position.set(0, 0.01, GL + 11); scene.add(spot);
+}
+// Portería
+{
+  const pm = new THREE.MeshLambertMaterial({ color: 0xffffff });
+  for (const sx of [-GW, GW]) {
+    const p = new THREE.Mesh(new THREE.CylinderGeometry(POST, POST, GH, 10), pm);
+    p.position.set(sx, GH / 2, GL); scene.add(p);
+  }
+  const bar = new THREE.Mesh(new THREE.CylinderGeometry(POST, POST, GW * 2 + POST * 2, 10), pm);
+  bar.rotation.z = Math.PI / 2; bar.position.set(0, GH, GL); scene.add(bar);
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.strokeStyle = '#fff'; g.lineWidth = 3; g.strokeRect(0, 0, 64, 64);
+  const nt = new THREE.CanvasTexture(c); nt.wrapS = nt.wrapT = THREE.RepeatWrapping;
+  const net = (w, h, rep) => { const t = nt.clone(); t.repeat.set(w * 4, h * 4); t.needsUpdate = true;
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide })); };
+  const back = net(GW * 2, GH); back.position.set(0, GH / 2, GL - GD); scene.add(back);
+  const roof = net(GW * 2, GD); roof.rotation.x = Math.PI / 2; roof.position.set(0, GH, GL - GD / 2); scene.add(roof);
+  for (const sx of [-GW, GW]) { const s = net(GD, GH); s.rotation.y = Math.PI / 2; s.position.set(sx, GH / 2, GL - GD / 2); scene.add(s); }
+}
+
+const blobGeo = new THREE.CircleGeometry(1, 16);
+const blobMat = new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.3, depthWrite: false });
+function blob(r) { const b = new THREE.Mesh(blobGeo, blobMat); b.rotation.x = -Math.PI / 2; b.scale.setScalar(r); scene.add(b); return b; }
+
+// ---------- Balón ----------
+const ballTex = (() => {
+  const c = document.createElement('canvas'); c.width = 128; c.height = 64;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, 128, 64); g.fillStyle = '#111';
+  for (const [x, y] of [[16, 32], [48, 12], [48, 52], [80, 32], [112, 12], [112, 52]]) { g.beginPath(); g.arc(x, y, 9, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+})();
+const ball = {
+  mesh: new THREE.Mesh(new THREE.SphereGeometry(BR, 20, 14), new THREE.MeshLambertMaterial({ map: ballTex })),
+  shadow: blob(BR), pos: new THREE.Vector3(), vel: new THREE.Vector3(),
+  owner: null, safeT: 0, lastKicker: null, kickT: -9, passTo: null, shot: false,
+};
+scene.add(ball.mesh);
+
+// ---------- Jugadores ----------
+const players = [];
+function mkPlayer(color, team, role) {
+  const mesh = new THREE.Group();
+  const mat = new THREE.MeshLambertMaterial({ color });
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.28, 0.8, 4, 10), mat); body.position.y = 0.75; mesh.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), new THREE.MeshLambertMaterial({ color: 0xe0b48a })); head.position.y = 1.55; mesh.add(head);
+  const nose = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.2), mat); nose.position.set(0, 1.0, 0.28); mesh.add(nose);
+  scene.add(mesh);
+  const p = { mesh, team, role, shadow: blob(0.4), pos: new THREE.Vector3(), vel: new THREE.Vector3(), face: new THREE.Vector3(0, 0, -1),
+    phase: Math.random() * 6, lunge: 0, lungeCd: 0, hold: 0, dive: false, lane: 0 };
+  players.push(p); return p;
+}
+const mine = [mkPlayer(0x1e5bd8, 0, 'fw'), mkPlayer(0x1e5bd8, 0, 'fw'), mkPlayer(0x1e5bd8, 0, 'fw')];
+const defs = [mkPlayer(0xd2302a, 1, 'def'), mkPlayer(0xd2302a, 1, 'def')];
+const keeper = mkPlayer(0xf2c21b, 1, 'gk');
+const rivals = [...defs, keeper];
+
+const marker = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.6, 24), new THREE.MeshBasicMaterial({ color: 0xffee33, transparent: true, opacity: 0.9, depthWrite: false }));
+marker.rotation.x = -Math.PI / 2; scene.add(marker);
+let ctrl = mine[0];
+
+// ---------- Estado de juego ----------
+let state = 'play', stateT = 0, time = 0;
+const score = { goles: 0, tiros: 0, atajadas: 0 };
+const hud = document.getElementById('hud'), msgEl = document.getElementById('msg');
+let msgTimer = 0;
+function msg(t, s = 1.5) { msgEl.textContent = t; msgEl.style.opacity = 1; msgTimer = s; }
+function updHud() { hud.textContent = `Goles ${score.goles}  ·  Tiros ${score.tiros}  ·  Atajadas del portero ${score.atajadas}`; }
+
+function resetPlay() {
+  const set = (p, x, z) => { p.pos.set(x, 0, z); p.vel.set(0, 0, 0); p.face.set(0, 0, -1); p.lunge = p.lungeCd = p.hold = 0; p.dive = false; };
+  set(mine[0], 0, -3); set(mine[1], -10, -6); set(mine[2], 10, -6);
+  set(defs[0], -4, -15); set(defs[1], 5, -16); set(keeper, 0, GL + 0.8);
+  mine.forEach((p, i) => p.lane = [0, -1, 1][i]);
+  ball.vel.set(0, 0, 0); ball.pos.set(0, BR, -3.6); ball.owner = mine[0]; ball.safeT = time + 1; ball.passTo = null; ball.shot = false; ball.lastKicker = null;
+  ctrl = mine[0]; state = 'play'; charging = false; updHud();
+}
+
+// ---------- Entrada ----------
+const keys = {};
+const act = { pass: false, sw: false };
+const joy = { x: 0, z: 0, id: null, ox: 0, oy: 0 };
+let touchShoot = false;
+addEventListener('keydown', e => {
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  if (e.repeat) return;
+  keys[e.code] = true;
+  if (e.code === 'KeyJ' || e.code === 'KeyE') act.pass = true;
+  if (e.code === 'KeyL' || e.code === 'KeyQ') act.sw = true;
+});
+addEventListener('keyup', e => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const isTouch = matchMedia('(pointer:coarse)').matches || 'ontouchstart' in window;
+if (isTouch) document.body.classList.add('touch');
+{
+  const stick = document.getElementById('stick'), base = document.getElementById('base'), knob = document.getElementById('knob');
+  const place = (el, x, y) => { el.style.left = x + 'px'; el.style.top = y + 'px'; el.style.visibility = 'visible'; };
+  let fsTried = false;
+  const goFull = () => { if (fsTried) return; fsTried = true;
+    document.documentElement.requestFullscreen?.().then(() => screen.orientation?.lock?.('landscape')).catch(() => {}); };
+  stick.addEventListener('pointerdown', e => { goFull(); joy.id = e.pointerId; joy.ox = e.clientX; joy.oy = e.clientY; stick.setPointerCapture(e.pointerId); place(base, e.clientX, e.clientY); place(knob, e.clientX, e.clientY); });
+  stick.addEventListener('pointermove', e => {
+    if (e.pointerId !== joy.id) return;
+    let dx = e.clientX - joy.ox, dy = e.clientY - joy.oy; const d = Math.hypot(dx, dy), R = 55;
+    if (d > R) { dx *= R / d; dy *= R / d; }
+    joy.x = dx / R; joy.z = dy / R; place(knob, joy.ox + dx, joy.oy + dy);
+  });
+  const end = e => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.z = 0; base.style.visibility = knob.style.visibility = 'hidden'; };
+  stick.addEventListener('pointerup', end); stick.addEventListener('pointercancel', end);
+  const btn = (id, down, up) => { const b = document.getElementById(id);
+    b.addEventListener('pointerdown', e => { goFull(); b.setPointerCapture(e.pointerId); b.classList.add('on'); down(); });
+    const u = () => { b.classList.remove('on'); up && up(); };
+    b.addEventListener('pointerup', u); b.addEventListener('pointercancel', u); };
+  btn('bShoot', () => touchShoot = true, () => touchShoot = false);
+  btn('bPass', () => act.pass = true);
+  btn('bSwitch', () => act.sw = true);
+}
+function inputDir() {
+  let x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + joy.x;
+  let z = (keys.KeyS || keys.ArrowDown ? 1 : 0) - (keys.KeyW || keys.ArrowUp ? 1 : 0) + joy.z;
+  const l = Math.hypot(x, z);
+  if (l < 0.15) return null;
+  if (l > 1) { x /= l; z /= l; }
+  return { x, z, l: Math.min(l, 1) };
+}
+
+// ---------- Acciones ----------
+let charging = false, charge = 0;
+const powerEl = document.getElementById('power'), powerBar = powerEl.firstElementChild;
+
+function kick(p, vx, vy, vz) {
+  ball.owner = null; ball.vel.set(vx, vy, vz); ball.pos.y = Math.max(ball.pos.y, BR);
+  ball.lastKicker = p; ball.kickT = time; ball.passTo = null; ball.shot = false;
+}
+function shoot(p, power, dir) {
+  const pw = 0.25 + 0.75 * power;
+  let dx = dir ? dir.x : p.face.x, dz = dir ? dir.z : p.face.z;
+  // Asistencia: si mira hacia la portería, apunta a ella; el lateral del input elige palo.
+  if (p.pos.z < GL + 24 && (!dir || dir.z < 0.3)) {
+    const ax = THREE.MathUtils.clamp((dir ? dir.x : 0) * 3.2, -3.3, 3.3);
+    dx = ax - p.pos.x; dz = GL - p.pos.z;
+  }
+  const l = Math.hypot(dx, dz), err = (Math.random() - 0.5) * (0.03 + 0.1 * pw * pw);
+  const c = Math.cos(err), s = Math.sin(err);
+  const nx = (dx * c - dz * s) / l, nz = (dx * s + dz * c) / l;
+  const sp = 12 + 18 * pw;
+  kick(p, nx * sp, 1.2 + 5.6 * pw * pw, nz * sp);
+  ball.shot = true; score.tiros++; updHud();
+}
+function pass(p, dir) {
+  let best = null, bestS = -Infinity;
+  const fx = dir ? dir.x : p.face.x, fz = dir ? dir.z : p.face.z;
+  for (const m of mine) {
+    if (m === p) continue;
+    const dx = m.pos.x - p.pos.x, dz = m.pos.z - p.pos.z, d = Math.hypot(dx, dz);
+    const s = (dx * fx + dz * fz) / d - d * 0.015;
+    if (s > bestS) { bestS = s; best = m; }
+  }
+  const d0 = best.pos.distanceTo(p.pos);
+  const t = d0 / 11;
+  const tx = best.pos.x + best.vel.x * t, tz = best.pos.z + best.vel.z * t;
+  const dx = tx - ball.pos.x, dz = tz - ball.pos.z, d = Math.hypot(dx, dz);
+  const sp = Math.min(26, Math.sqrt(36 + 2 * 2.6 * d) + 1);
+  kick(p, dx / d * sp, 0.4, dz / d * sp);
+  ball.passTo = best; ctrl = best;
+}
+function switchPlayer() {
+  if (ball.owner === ctrl) return;
+  let best = null, bd = Infinity;
+  for (const m of mine) { if (m === ctrl) continue; const d = m.pos.distanceTo(ball.pos); if (d < bd) { bd = d; best = m; } }
+  ctrl = best;
+}
+
+// ---------- Movimiento ----------
+function steer(p, dvx, dvz, dt, acc = 9) {
+  const k = 1 - Math.exp(-dt * acc);
+  p.vel.x += (dvx - p.vel.x) * k; p.vel.z += (dvz - p.vel.z) * k;
+  p.pos.x += p.vel.x * dt; p.pos.z += p.vel.z * dt;
+  const sp = Math.hypot(p.vel.x, p.vel.z);
+  if (sp > 0.4) { const kf = 1 - Math.exp(-dt * 12); p.face.x += (p.vel.x / sp - p.face.x) * kf; p.face.z += (p.vel.z / sp - p.face.z) * kf; p.face.normalize(); }
+}
+function moveTo(p, tx, tz, speed, dt, acc) {
+  const dx = tx - p.pos.x, dz = tz - p.pos.z, d = Math.hypot(dx, dz);
+  const sp = d < 0.25 ? 0 : Math.min(speed, d * 2.5);
+  steer(p, d > 1e-3 ? dx / d * sp : 0, d > 1e-3 ? dz / d * sp : 0, dt, acc);
+}
+const clamp = THREE.MathUtils.clamp, lerp = THREE.MathUtils.lerp;
+
+function updMine(dt) {
+  const dir = inputDir();
+  const hasBall = ball.owner && ball.owner.team === 0 ? ball.owner : null;
+  for (const p of mine) {
+    if (state !== 'play') { moveTo(p, p.pos.x, p.pos.z, 0, dt); continue; }
+    if (p === ctrl) {
+      if (dir) { const sp = (ball.owner === p ? 5.6 : 6.4) * (charging && ball.owner === p ? 0.6 : 1) * dir.l; steer(p, dir.x * sp, dir.z * sp, dt); }
+      else if (!ball.owner && (ball.passTo === p || p.pos.distanceTo(ball.pos) < 3)) moveTo(p, ball.pos.x, ball.pos.z, 6.4, dt); // recibe solo
+      else moveTo(p, p.pos.x, p.pos.z, 0, dt);
+      continue;
+    }
+    let tx, tz, sp = 6;
+    if (ball.owner === p) { moveTo(p, p.pos.x, p.pos.z, 0, dt); continue; }
+    if (ball.passTo === p && !ball.owner) { tx = ball.pos.x; tz = ball.pos.z; }
+    else if (hasBall) {
+      // Apoyo: ocupa los carriles libres por delante del balón
+      const lanes = [-10, 0, 10].sort((a, b) => Math.abs(b - ball.pos.x) - Math.abs(a - ball.pos.x)).slice(0, 2);
+      const others = mine.filter(m => m !== hasBall);
+      const i = others.indexOf(p), o = others[1 - i];
+      const c0 = Math.abs(p.pos.x - lanes[0]) + Math.abs(o.pos.x - lanes[1]), c1 = Math.abs(p.pos.x - lanes[1]) + Math.abs(o.pos.x - lanes[0]);
+      tx = (i === 0 ? c0 <= c1 : c0 < c1) ? lanes[0] : lanes[1];
+      tz = clamp(ball.pos.z - 6, GL + 7, HALF - 3);
+      sp = 5.5;
+    } else if (!ball.owner) {
+      const nearest = mine.filter(m => m !== ctrl).sort((a, b) => a.pos.distanceTo(ball.pos) - b.pos.distanceTo(ball.pos))[0];
+      if (nearest === p && ctrl.pos.distanceTo(ball.pos) > p.pos.distanceTo(ball.pos)) { tx = ball.pos.x; tz = ball.pos.z; }
+      else { tx = p.lane * 10; tz = clamp(ball.pos.z - 4, GL + 7, HALF - 3); sp = 4.5; }
+    } else { tx = ball.pos.x * 0.5 + p.lane * 6; tz = clamp(ball.pos.z + 4, GL + 8, HALF); sp = 5; }
+    moveTo(p, tx, tz, sp, dt);
+  }
+}
+
+function updRivals(dt) {
+  const goal = { x: 0, z: GL };
+  const carrier = ball.owner && ball.owner.team === 0 ? ball.owner : null;
+  const presser = defs.slice().sort((a, b) => a.pos.distanceTo(ball.pos) - b.pos.distanceTo(ball.pos))[0];
+  const cover = defs[0] === presser ? defs[1] : defs[0];
+  for (const d of defs) {
+    d.lungeCd -= dt; d.lunge -= dt;
+    if (ball.owner === d) { moveTo(d, d.pos.x, d.pos.z, 0, dt); continue; }
+    if (state !== 'play') { moveTo(d, d.pos.x, d.pos.z, 0, dt); continue; }
+    let tx, tz, sp = 5.6, acc = 9;
+    if (d === presser) {
+      if (carrier) {
+        // Presiona colocándose entre el balón y la portería; embiste de vez en cuando
+        const gx = goal.x - carrier.pos.x, gz = goal.z - carrier.pos.z, gl = Math.hypot(gx, gz) || 1;
+        tx = carrier.pos.x + gx / gl * 1.3; tz = carrier.pos.z + gz / gl * 1.3;
+        const dist = d.pos.distanceTo(carrier.pos);
+        if (dist < 2 && d.lungeCd <= 0) { d.lunge = 0.35; d.lungeCd = 1.6 + Math.random(); d.tried = false; }
+        if (d.lunge > 0) { tx = ball.pos.x; tz = ball.pos.z; sp = 8.5; acc = 20; }
+      } else { tx = ball.pos.x; tz = ball.pos.z; sp = 6; }
+    } else {
+      if (carrier) {
+        // Cubre la línea de pase hacia el atacante más peligroso
+        const threat = mine.filter(m => m !== carrier).sort((a, b) => Math.hypot(a.pos.x, a.pos.z - GL) - Math.hypot(b.pos.x, b.pos.z - GL))[0];
+        tx = lerp(threat.pos.x, carrier.pos.x, 0.35); tz = lerp(threat.pos.z, carrier.pos.z, 0.35) - 1;
+      } else if (ball.passTo && !ball.owner && ball.passTo.pos.distanceTo(d.pos) < ball.pos.distanceTo(d.pos)) {
+        tx = ball.passTo.pos.x; tz = ball.passTo.pos.z - 0.8; sp = 6; // ataca al receptor
+      } else { tx = ball.pos.x * 0.5; tz = lerp(GL, ball.pos.z, 0.45); }
+    }
+    moveTo(d, tx, clamp(tz, GL + 1, HALF), sp, dt, acc);
+  }
+  // Portero
+  const k = keeper;
+  if (ball.owner === k || state !== 'play') { moveTo(k, k.pos.x, k.pos.z, 0, dt); return; }
+  let tx, tz, sp = 4.5, acc = 9;
+  const bx = ball.pos.x, bz = ball.pos.z;
+  const incoming = !ball.owner && ball.vel.z < -6 && bz > GL;
+  let xPred = 0, tHit = 9;
+  if (incoming) { tHit = (GL + 0.5 - bz) / ball.vel.z; xPred = bx + ball.vel.x * tHit; }
+  if (incoming && tHit < 1.6 && Math.abs(xPred) < GW + 1.2 && time - ball.kickT > 0.28) {
+    tx = clamp(xPred, -GW, GW); tz = GL + 0.5; sp = 5; acc = 30; k.dive = true;
+  } else if (!ball.owner && bz < GL + 6 && Math.abs(bx) < 9 && ball.vel.length() < 6) {
+    tx = bx; tz = bz; sp = 6; k.dive = false; // sale a por el balón suelto en el área chica
+  } else {
+    const dx = bx, dz = bz - GL, dl = Math.hypot(dx, dz) || 1, out = Math.min(2.2, dl * 0.12);
+    tx = clamp(dx / dl * out, -GW + 0.4, GW - 0.4); tz = GL + 0.3 + dz / dl * out; k.dive = false;
+  }
+  moveTo(k, tx, tz, sp, dt, acc);
+}
+
+function separate() {
+  for (let i = 0; i < players.length; i++) for (let j = i + 1; j < players.length; j++) {
+    const a = players[i], b = players[j];
+    const dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, d = Math.hypot(dx, dz);
+    if (d < 0.7 && d > 1e-4) { const o = (0.7 - d) / 2; a.pos.x -= dx / d * o; a.pos.z -= dz / d * o; b.pos.x += dx / d * o; b.pos.z += dz / d * o; }
+  }
+  for (const p of players) { p.pos.x = clamp(p.pos.x, -W - 1, W + 1); p.pos.z = clamp(p.pos.z, GL - 1.5, HALF + 1); }
+}
+
+// ---------- Física del balón ----------
+const tmpQ = new THREE.Quaternion(), tmpV = new THREE.Vector3();
+function ballStep(h) {
+  const p = ball.pos, v = ball.vel;
+  if (ball.owner) {
+    const o = ball.owner, reach = o.role === 'gk' ? 0 : 0.5;
+    const tx = o.pos.x + o.face.x * reach, tz = o.pos.z + o.face.z * reach, ty = o.role === 'gk' ? 1.1 : BR;
+    const k = 1 - Math.exp(-h * 18);
+    v.set((tx - p.x) * 18 * 0.5 + o.vel.x, 0, (tz - p.z) * 18 * 0.5 + o.vel.z);
+    p.x += (tx - p.x) * k; p.z += (tz - p.z) * k; p.y += (ty - p.y) * k;
+    return;
+  }
+  const sp = v.length();
+  v.addScaledVector(v, -0.013 * sp * h);       // arrastre del aire
+  v.y -= G * h;
+  p.addScaledVector(v, h);
+  if (p.y < BR) {                               // bote
+    p.y = BR;
+    if (v.y < -1.2) { v.y = -v.y * 0.7; v.x *= 0.88; v.z *= 0.88; } else v.y = 0;
+  }
+  if (p.y <= BR + 1e-3 && v.y === 0) {          // rodadura en césped
+    const hs = Math.hypot(v.x, v.z), dec = 1.6 * h;
+    const f = hs > dec ? (hs - dec) / hs : 0; v.x *= f; v.z *= f;
+  }
+  // Postes y travesaño
+  const R = BR + POST;
+  for (const sx of [-GW, GW]) {
+    const dx = p.x - sx, dz = p.z - GL, d = Math.hypot(dx, dz);
+    if (p.y < GH && d < R && d > 0) { const nx = dx / d, nz = dz / d, vn = v.x * nx + v.z * nz;
+      if (vn < 0) { v.x -= 1.7 * vn * nx; v.z -= 1.7 * vn * nz; } p.x = sx + nx * R; p.z = GL + nz * R; }
+  }
+  if (Math.abs(p.x) < GW) {
+    const dy = p.y - GH, dz = p.z - GL, d = Math.hypot(dy, dz);
+    if (d < R && d > 0) { const ny = dy / d, nz = dz / d, vn = v.y * ny + v.z * nz;
+      if (vn < 0) { v.y -= 1.7 * vn * ny; v.z -= 1.7 * vn * nz; } p.y = GH + ny * R; p.z = GL + nz * R; }
+  }
+  // Red: retiene el balón dentro de la portería
+  if (p.z < GL && Math.abs(p.x) < GW && p.y < GH) {
+    if (p.z < GL - GD + BR) { p.z = GL - GD + BR; v.z *= -0.1; v.x *= 0.5; v.y *= 0.5; }
+    if (Math.abs(p.x) > GW - BR) { p.x = Math.sign(p.x) * (GW - BR); v.x *= -0.2; }
+    if (p.y > GH - BR) { p.y = GH - BR; v.y *= -0.2; }
+  }
+}
+
+function contacts() {
+  const bv = ball.vel, bp = ball.pos;
+  if (ball.owner) {
+    if (ball.owner.team !== 0) return;
+    for (const d of defs) {                          // entrada: robo si llega al balón
+      if (time < ball.safeT) break;
+      const r = Math.hypot(bp.x - d.pos.x, bp.z - d.pos.z);
+      if (r < 0.42 || (d.lunge > 0 && r < 0.7 && !d.tried)) {
+        d.tried = true;
+        if (r >= 0.42 && Math.random() < 0.45) continue;   // entrada fallida
+        ball.safeT = time + 0.8;
+        ball.owner = d; d.hold = 0.3; ball.lastKicker = null; msg('¡Te la robaron!', 1.2); return;
+      }
+    }
+    return;
+  }
+  for (const p of players) {
+    if (p === ball.lastKicker && time - ball.kickT < 0.4) continue;
+    const dx = bp.x - p.pos.x, dz = bp.z - p.pos.z, d = Math.hypot(dx, dz);
+    const rel = Math.hypot(bv.x - p.vel.x, bv.y, bv.z - p.vel.z);
+    if (p.role === 'gk') {
+      if (bp.z > BOX_Z || Math.abs(bp.x) > BOX_X) continue;
+      const reach = p.dive ? 0.95 : 0.8;
+      if (d < reach && bp.y < 2.45) {
+        const save = bv.z < -4;
+        if (rel < 17) { ball.owner = p; p.hold = 0.9; }
+        else { bv.z = Math.abs(bv.z) * 0.35 + 1; bv.x = (Math.random() - 0.5) * 10 + (dx > 0 ? 3 : -3); bv.y = 2 + Math.random() * 3; ball.lastKicker = p; ball.kickT = time; }
+        if (save) { score.atajadas++; updHud(); msg('¡Atajada!', 1.2); }
+        ball.shot = false; ball.passTo = null;
+        return;
+      }
+      continue;
+    }
+    if (d < 0.7 && bp.y < 0.7 && rel < (p.team === 0 ? 15 : 11)) {
+      ball.owner = p; ball.passTo = null; ball.shot = false; ball.safeT = time + 0.6;
+      if (p.team === 0) ctrl = p; else { p.hold = 0.3; msg('¡Te la robaron!', 1.2); }
+      return;
+    }
+    if (d < 0.42 && bp.y < 1.8 && rel >= 11) {        // rebote en el cuerpo
+      const nx = dx / (d || 1), nz = dz / (d || 1), vn = bv.x * nx + bv.z * nz;
+      if (vn < 0) { bv.x -= 1.4 * vn * nx; bv.z -= 1.4 * vn * nz; bv.multiplyScalar(0.6); }
+      ball.lastKicker = p; ball.kickT = time; ball.passTo = null;
+      return;
+    }
+  }
+}
+
+function rules() {
+  const p = ball.pos;
+  if (state !== 'play') return;
+  if (p.z < GL - BR && Math.abs(p.x) < GW && p.y < GH) {
+    score.goles++; updHud(); msg('¡GOOOL!', 2.2); state = 'goal'; stateT = 2.6; ball.owner = null; return;
+  }
+  if (Math.abs(p.x) > W + 0.3 || p.z > HALF + 0.5 || p.z < GL - BR) {
+    msg(p.z > HALF ? 'Despeje' : 'Fuera', 1.2); state = 'out'; stateT = 1.4; ball.owner = null;
+  }
+}
+
+// ---------- Bucle ----------
+const camTarget = new THREE.Vector3(0, 0, -6);
+function update(dt) {
+  time += dt;
+  if (state !== 'play') { stateT -= dt; if (stateT <= 0) resetPlay(); }
+  if (msgTimer > 0 && (msgTimer -= dt) <= 0) msgEl.style.opacity = 0;
+
+  // Acciones del jugador
+  const dir = inputDir();
+  const held = !!(keys.Space || keys.KeyK || touchShoot);
+  if (state === 'play') {
+    if (held && !charging) { charging = true; charge = 0; }
+    if (charging && held) charge = Math.min(1, charge + dt / 0.9);
+    if (charging && !held) { charging = false; if (ball.owner === ctrl) shoot(ctrl, charge, dir); }
+    if (act.pass && ball.owner === ctrl) pass(ctrl, dir);
+    if (act.sw) switchPlayer();
+  } else charging = false;
+  act.pass = act.sw = false;
+  powerEl.style.visibility = charging ? 'visible' : 'hidden';
+  powerBar.style.width = (charge * 100) + '%';
+
+  // Rival con balón: despeja
+  for (const r of rivals) if (ball.owner === r && (r.hold -= dt) <= 0) {
+    const a = (Math.random() - 0.5) * 0.8, sp = 20 + Math.random() * 6;
+    kick(r, Math.sin(a) * sp, 5 + Math.random() * 4, Math.cos(a) * sp);
+  }
+
+  const n = 4, h = dt / n;
+  for (let i = 0; i < n; i++) {
+    updMine(h); updRivals(h); separate(); ballStep(h);
+    if (state === 'play') contacts();
+    rules();
+  }
+
+  // Visuales
+  for (const p of players) {
+    const sp = Math.hypot(p.vel.x, p.vel.z);
+    p.phase += sp * dt * 2.2;
+    p.mesh.position.set(p.pos.x, Math.abs(Math.sin(p.phase)) * 0.07 * Math.min(1, sp / 5), p.pos.z);
+    p.mesh.rotation.y = Math.atan2(p.face.x, p.face.z);
+    p.mesh.rotation.z = p.role === 'gk' && p.dive ? clamp(-p.vel.x * 0.12, -0.9, 0.9) : 0;
+    p.shadow.position.set(p.pos.x, 0.02, p.pos.z);
+  }
+  const hs = Math.hypot(ball.vel.x, ball.vel.z);
+  if (hs > 0.01) { tmpV.set(ball.vel.z, 0, -ball.vel.x).normalize(); tmpQ.setFromAxisAngle(tmpV, hs * dt / BR); ball.mesh.quaternion.premultiply(tmpQ); }
+  ball.mesh.position.copy(ball.pos);
+  ball.shadow.position.set(ball.pos.x, 0.015, ball.pos.z);
+  ball.shadow.scale.setScalar(BR * (1 + ball.pos.y * 0.25));
+  marker.position.set(ctrl.pos.x, 0.03, ctrl.pos.z);
+  marker.scale.setScalar(1 + Math.sin(time * 6) * 0.08);
+
+  // Cámara: orientación fija, sigue suavemente a un punto entre balón y portería
+  const k = 1 - Math.exp(-dt * 2.5);
+  const fx = ball.pos.x * 0.6 + ctrl.pos.x * 0.4, fz = ball.pos.z * 0.6 + ctrl.pos.z * 0.4;
+  camTarget.x += (clamp(fx * 0.8, -14, 14) - camTarget.x) * k;
+  camTarget.z += (clamp(fz - 2, GL + 4, HALF - 4) - camTarget.z) * k;
+  const back = camera.aspect < 1.2 ? 1.6 : 1;
+  camera.position.set(camTarget.x, 8 * back, camTarget.z + 10.5 * back);
+  camera.lookAt(camTarget);
+}
+
+let last = performance.now();
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  update(dt);
+  renderer.render(scene, camera);
+  requestAnimationFrame(frame);
+}
+resetPlay();
+requestAnimationFrame(frame);
+window.game = { ball, players, mine, defs, keeper, score, get state() { return state; }, get ctrl() { return ctrl; }, set ctrl(v) { ctrl = v; }, update };
+</script>
+</body>
+</html>
