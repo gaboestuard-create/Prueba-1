@@ -1,0 +1,16 @@
+{
+  "name": "video-villanueva",
+  "private": true,
+  "scripts": {
+    "assets": "mkdir -p public && cp ../mascota/salida/*.webm ../marca/logo_sin_fondo_x3.png public/",
+    "studio": "npm run assets && remotion studio",
+    "render": "npm run assets && remotion render Promo15 salida/villanueva_promo_15s.mp4 --browser-executable=/opt/pw-browsers/chromium"
+  },
+  "dependencies": {
+    "@remotion/cli": "^4.0.551",
+    "@remotion/google-fonts": "^4.0.551",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1",
+    "remotion": "^4.0.551"
+  }
+}
